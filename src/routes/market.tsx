@@ -1,11 +1,18 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
-import { Plus, ArrowRight, ShieldCheck, Star, SlidersHorizontal, RefreshCw } from "lucide-react";
+import { useDeferredValue, useState } from "react";
+import { Plus, Search, ShieldCheck, SlidersHorizontal, RotateCcw, ArrowDownLeft, ArrowUpRight, ArrowDownWideNarrow, X, Info, SearchX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useExchange } from "@/features/exchange/context";
 import { CustodyBanner } from "@/features/exchange/shared";
-import { currencies, number, offerAction, type Currency, type Direction, type Offer } from "@/features/exchange/model";
+import { currencies, rates, type Currency, type Direction } from "@/features/exchange/model";
+import { countFilters, emptyFilters, selectMarketOffers, type MarketSort, type PublicOffer } from "@/features/exchange/market-model";
+import { MarketFilterPanel } from "@/features/exchange/market-filters";
+import { MarketOfferCard, PublicSellerDialog } from "@/features/exchange/market-offer";
+
+function MarketLoading() {
+  return <div className="market-loading" role="status" aria-label="Chargement des annonces"><span className="sr-only">Chargement des annonces…</span><div /><div /><div /></div>;
+}
 export const Route = createFileRoute("/market")({
   head: () => ({ meta: [
     { title: "Marché P2P — DZ Exchange" },
@@ -13,27 +20,37 @@ export const Route = createFileRoute("/market")({
     { property: "og:title", content: "Marché P2P — DZ Exchange" },
     { property: "og:description", content: "Choisissez votre devise, votre montant et votre contrepartie sur le marché P2P." },
     { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" },
-  ] }), component: Market,
+  ] }), component: Market, pendingComponent: MarketLoading,
 });
 function Market() {
-  const { offers, requestPublish } = useExchange();
-  const [currency, setCurrency] = useState<Currency>("EUR");
+  const identity = useExchange();
+  const { offers, requestPublish } = identity;
+  const [filters, setFilters] = useState(() => emptyFilters("EUR"));
   const [action, setAction] = useState<Direction>("buy");
-  const [payment, setPayment] = useState("all");
-  const [amount, setAmount] = useState("");
-  const [sort, setSort] = useState("recommended");
-  const filtered = offers.filter((offer) => offer.currency === currency && offer.direction === (action === "buy" ? "sell" : "buy") && (payment === "all" || offer.payments.includes(payment)) && (!amount || offer.amount >= Number(amount)));
-  const displayed = sort === "rate" ? [...filtered].sort((a, b) => action === "buy" ? a.rate - b.rate : b.rate - a.rate) : sort === "amount" ? [...filtered].sort((a, b) => b.amount - a.amount) : filtered;
-  return <>
-    <div className="intro"><div><div className="eyebrow"><ShieldCheck size={13} />Directement entre pairs</div><h1>Marché P2P</h1><p className="subtitle">Achetez et vendez vos devises, selon vos conditions.</p></div><Button variant="gold" className="intro-action h-10 text-xs" onClick={requestPublish}><Plus />Publier une offre</Button></div>
-    <div className="p2p-actions"><div className="segments"><Button variant="segment" data-active={action === "buy"} aria-pressed={action === "buy"} onClick={() => setAction("buy")}>Acheter</Button><Button variant="segment" data-active={action === "sell"} aria-pressed={action === "sell"} onClick={() => setAction("sell")}>Vendre</Button></div><span className="quote-label">DZD <ArrowRight size={14} /></span></div>
-    <div className="p2p-filters"><select className="field-select" aria-label="Devise" value={currency} onChange={(e) => { const next = currencies.find((c) => c === e.target.value); if (next) setCurrency(next); }}>{currencies.map((c) => <option key={c} value={c}>{c} / DZD</option>)}</select><Input className="amount-filter" type="number" min="0" inputMode="decimal" aria-label="Montant recherché" placeholder={`Montant en ${currency}`} value={amount} onChange={(e) => setAmount(e.target.value)} /><select className="field-select" aria-label="Moyen de paiement" value={payment} onChange={(e) => setPayment(e.target.value)}><option value="all">Tous les paiements</option>{["BaridiMob", "CCP", "Wise", "Paysera", "Zelle", "Interac", "Espèces"].map((p) => <option key={p}>{p}</option>)}</select><div className="sort-control"><SlidersHorizontal size={13} /><select className="field-select" aria-label="Trier les offres" value={sort} onChange={(e) => setSort(e.target.value)}><option value="recommended">Recommandées</option><option value="rate">Meilleur taux</option><option value="amount">Montant décroissant</option></select></div></div>
-    <div className="p2p-list-heading"><span>{displayed.length} annonces · {action === "buy" ? "Acheter" : "Vendre"} {currency}</span><span className="live-label"><span className="live-dot" />Offres de démonstration</span></div>
-    <div className="p2p-list">{displayed.map((offer) => <OfferRow key={offer.id} offer={offer} />)}{displayed.length === 0 && <div className="empty-state"><p>Aucune annonce ne correspond à ces critères.</p><Button variant="link" onClick={() => { setPayment("all"); setAmount(""); }}><RefreshCw />Réinitialiser les filtres</Button></div>}</div>
-    <div className="mt-6"><CustodyBanner /></div><p className="text-center text-[10px] text-muted-foreground">Taux fixés par les utilisateurs · Aucune conservation de fonds</p>
-  </>;
-}
-function OfferRow({ offer }: { offer: Offer }) {
-  const { setTradeOffer, profilePhoto, username } = useExchange();
-  return <article className="p2p-offer"><div className="p2p-offer-main"><div className="seller"><span className="avatar">{offer.username === username && profilePhoto ? <img src={profilePhoto} alt={username} /> : offer.initials}</span><div><strong>{offer.username}<ShieldCheck aria-label="Identité vérifiée en démonstration" /></strong><small>{offer.trades} échanges · {number(offer.reliability, 1)} % réalisés</small></div></div><div className="p2p-reputation"><Star size={11} />{number(offer.reliability, 1)} %<span>·</span><span>Règlement direct</span></div><div className="p2p-price">{number(offer.rate, 2)}<small>DZD / {offer.currency}</small></div><div className="p2p-quantity"><span>Quantité disponible</span><strong>{number(offer.amount, 2)} {offer.currency}</strong></div><div className="p2p-quantity"><span>Équivalent maximum</span><strong>{number(offer.amount * offer.rate)} DZD</strong></div></div><div className="p2p-offer-side"><div className="p2p-payments">{offer.payments.map((payment) => <span key={payment}>{payment}</span>)}</div><Button variant={offer.direction === "sell" ? "purchase" : "sell"} className="p2p-trade-button" onClick={() => setTradeOffer(offer)}>{offerAction(offer.direction)}</Button></div></article>;
+  const [search, setSearch] = useState("");
+  const deferredSearch = useDeferredValue(search);
+  const [sort, setSort] = useState<MarketSort>("recommended");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [seller, setSeller] = useState<PublicOffer | null>(null);
+  const currency = filters.currency;
+  const displayed = selectMarketOffers(offers, filters, action, deferredSearch, sort, identity);
+  const baseCount = offers.filter((offer) => offer.currency === currency && offer.direction === (action === "buy" ? "sell" : "buy")).length;
+  const filterCount = countFilters(filters);
+  const payments = [...new Set(offers.flatMap((offer) => offer.payments))].sort();
+  const switchCurrency = (next: Currency) => setFilters((current) => ({ ...current, currency: next }));
+  const reset = () => { setFilters(emptyFilters(currency)); setSearch(""); setSort("recommended"); };
+  return <div className="market-page">
+    <div className="intro"><div><div className="eyebrow"><ShieldCheck size={13} />Directement entre pairs</div><h1>Marché P2P</h1><p className="subtitle">Vos devises. Votre prix. Votre contrepartie.</p></div><Button className="intro-action text-xs" onClick={requestPublish}><Plus />Publier une offre</Button></div>
+    <nav className="market-pair-tabs" aria-label="Marchés de devises">{currencies.map((pair) => <Button variant="ghost" key={pair} data-active={currency === pair} aria-pressed={currency === pair} onClick={() => switchCurrency(pair)}><span className="market-currency-symbol" aria-hidden="true">{rates[pair].symbol}</span>{pair} / DZD</Button>)}</nav>
+    <div className="market-toolbar"><div className="market-modes" data-mode={action} aria-label="Type d’échange"><Button variant="ghost" data-active={action === "buy"} aria-pressed={action === "buy"} onClick={() => setAction("buy")}><ArrowDownLeft />Acheter</Button><Button variant="ghost" data-active={action === "sell"} aria-pressed={action === "sell"} onClick={() => setAction("sell")}><ArrowUpRight />Vendre</Button></div>
+      <div className="market-search"><Search /><Input type="search" aria-label="Rechercher une annonce ou un vendeur" placeholder="Annonce ou vendeur…" value={search} onChange={(event) => setSearch(event.target.value)} />{search && <Button variant="ghost" size="icon" aria-label="Effacer la recherche" title="Effacer la recherche" onClick={() => setSearch("")}><X /></Button>}</div>
+      <Button variant="outline" className="market-filter-toggle" aria-expanded={filtersOpen} aria-controls="market-filters" onClick={() => setFiltersOpen(!filtersOpen)}><SlidersHorizontal />Filtres{filterCount > 0 && <span className="market-filter-count">{filterCount}</span>}</Button>
+    </div>
+    {filtersOpen && <MarketFilterPanel key={JSON.stringify(filters)} filters={filters} payments={payments} apply={(next) => { setFilters(next); setFiltersOpen(false); }} reset={reset} />}
+    <div className="market-results-heading"><h2 aria-live="polite">{displayed.length} annonce{displayed.length !== 1 ? "s" : ""}<span>· {action === "buy" ? "Acheter" : "Vendre"} {currency}</span></h2><div className="market-results-sort"><ArrowDownWideNarrow /><select className="field-select" aria-label="Trier les annonces" value={sort} onChange={(event) => { const value = event.target.value; if (value === "recommended" || value === "price-low" || value === "price-high" || value === "quantity" || value === "success") setSort(value); }}><option value="recommended">Ordre du marché</option><option value="price-low">Prix le plus bas</option><option value="price-high">Prix le plus élevé</option><option value="quantity">Quantité disponible</option><option value="success">Meilleur taux de réussite</option></select></div></div>
+    <p className="market-demo-caption"><Info />Annonces de démonstration · Taux et statistiques non réels</p>
+    <div className="market-offer-list" aria-busy={search !== deferredSearch}>{displayed.map((offer) => <MarketOfferCard key={offer.id} offer={offer} openSeller={setSeller} />)}{displayed.length === 0 && <div className="market-empty"><SearchX /><h3>{baseCount === 0 ? "Aucune annonce disponible" : "Aucun résultat"}</h3><p>{baseCount === 0 ? `Il n’y a pas encore d’annonce pour ${action === "buy" ? "acheter" : "vendre"} des ${currency}.` : "Aucune annonce ne correspond à votre recherche ou à vos filtres."}</p>{baseCount > 0 ? <Button variant="outline" onClick={reset}><RotateCcw />Réinitialiser les filtres</Button> : <Button onClick={requestPublish}><Plus />Publier une offre</Button>}</div>}</div>
+    <CustodyBanner />
+    <PublicSellerDialog offer={seller} close={() => setSeller(null)} offers={offers} selectSeller={(name) => { setFilters(emptyFilters(currency)); setSearch(name); }} />
+  </div>;
 }
