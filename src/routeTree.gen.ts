@@ -14,6 +14,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ExchangesRouteImport } from './routes/exchanges'
 import { Route as MarketRouteImport } from './routes/market'
 import { Route as ProfileRouteImport } from './routes/profile'
+import { Route as TransactionIdRouteImport } from './routes/transaction.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -40,6 +41,11 @@ const ProfileRoute = ProfileRouteImport.update({
   path: '/profile',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TransactionIdRoute = TransactionIdRouteImport.update({
+  id: '/transaction/$id',
+  path: '/transaction/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -47,6 +53,7 @@ export interface FileRoutesByFullPath {
   '/exchanges': typeof ExchangesRoute
   '/market': typeof MarketRoute
   '/profile': typeof ProfileRoute
+  '/transaction/$id': typeof TransactionIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -54,6 +61,7 @@ export interface FileRoutesByTo {
   '/exchanges': typeof ExchangesRoute
   '/market': typeof MarketRoute
   '/profile': typeof ProfileRoute
+  '/transaction/$id': typeof TransactionIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -62,13 +70,22 @@ export interface FileRoutesById {
   '/exchanges': typeof ExchangesRoute
   '/market': typeof MarketRoute
   '/profile': typeof ProfileRoute
+  '/transaction/$id': typeof TransactionIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/auth' | '/exchanges' | '/market' | '/profile'
+  fullPaths:
+    '/' | '/auth' | '/exchanges' | '/market' | '/profile' | '/transaction/$id'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/auth' | '/exchanges' | '/market' | '/profile'
-  id: '__root__' | '/' | '/auth' | '/exchanges' | '/market' | '/profile'
+  to: '/' | '/auth' | '/exchanges' | '/market' | '/profile' | '/transaction/$id'
+  id:
+    | '__root__'
+    | '/'
+    | '/auth'
+    | '/exchanges'
+    | '/market'
+    | '/profile'
+    | '/transaction/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -77,6 +94,7 @@ export interface RootRouteChildren {
   ExchangesRoute: typeof ExchangesRoute
   MarketRoute: typeof MarketRoute
   ProfileRoute: typeof ProfileRoute
+  TransactionIdRoute: typeof TransactionIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -116,6 +134,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProfileRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/transaction/$id': {
+      id: '/transaction/$id'
+      path: '/transaction/$id'
+      fullPath: '/transaction/$id'
+      preLoaderRoute: typeof TransactionIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -125,6 +150,7 @@ const rootRouteChildren: RootRouteChildren = {
   ExchangesRoute: ExchangesRoute,
   MarketRoute: MarketRoute,
   ProfileRoute: ProfileRoute,
+  TransactionIdRoute: TransactionIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

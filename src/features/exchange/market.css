@@ -119,3 +119,39 @@
   .market-public-identity h3 { font-size: 17px; }
 }
 @media (prefers-reduced-motion: reduce) { .market-loading > div, .market-filter-panel { animation: none; } }
+/* Transactions */
+.trade-modal { max-height: 92vh; overflow-y: auto; }
+.trade-party { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; }
+.trade-party .avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.trade-section-title { font-size: 13px; font-weight: 600; }
+.trade-facts { display: grid; gap: 0; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.trade-facts > div { display: flex; justify-content: space-between; gap: 12px; padding: 10px 12px; font-size: 12px; border-bottom: 1px solid var(--border); }
+.trade-facts > div:last-child { border-bottom: 0; }
+.trade-facts dt { color: var(--muted-foreground); }
+.trade-facts dd { font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.trade-facts.compact { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.trade-facts.compact > div { flex-direction: column; border-bottom: 0; border-right: 1px solid var(--border); }
+.trade-facts.compact > div:last-child { border-right: 0; }
+.trade-facts.compact dd { text-align: left; }
+.trade-buttons { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.trade-done { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 24px 0; text-align: center; color: var(--success); animation: tx-pop .35s ease-out; }
+@keyframes tx-pop { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: none; } }
+.tx-back { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted-foreground); margin-bottom: 14px; }
+.tx-layout { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.tx-card { border: 1px solid var(--border); background: var(--card); border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 14px; animation: tx-pop .3s ease-out; }
+.tx-card h2 { font-size: 15px; font-weight: 650; }
+.tx-actions > button { width: 100%; }
+.tx-timeline { display: flex; flex-direction: column; gap: 0; }
+.tx-timeline li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; padding-bottom: 16px; position: relative; color: var(--muted-foreground); }
+.tx-timeline li:not(:last-child)::after { content: ""; position: absolute; left: 12px; top: 26px; bottom: 2px; width: 2px; background: var(--border); }
+.tx-timeline li.is-done { color: var(--foreground); }
+.tx-timeline li.is-done::after { background: var(--primary); }
+.tx-timeline strong { font-size: 13px; display: block; }
+.tx-timeline small { font-size: 11px; color: var(--muted-foreground); }
+.tx-dot { width: 26px; height: 26px; border-radius: 999px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--border); background: var(--background); }
+.is-done .tx-dot { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+.is-bad .tx-dot { background: var(--destructive); color: white; border-color: var(--destructive); }
+.is-bad { color: var(--destructive); }
+.tx-demo { border: 1px dashed var(--border); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 11px; color: var(--muted-foreground); }
+.tx-status-cancelled, .tx-status-dispute { color: var(--destructive); background: color-mix(in oklch, var(--destructive) 10%, var(--card)); }
+.tx-status-completed, .tx-status-payment_confirmed { color: var(--success); background: color-mix(in oklch, var(--success) 10%, var(--card)); }

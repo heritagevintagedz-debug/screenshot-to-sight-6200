@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
+import { applyAction, createTransaction, transactionId, type Actor, type Transaction, type TransactionAction } from "./transaction-model";
 import { canTransact, demoOffers, isAllowedPair, calculateTotal, type KycStatus, type Offer } from "./model";
 
 export type Message = { id: string; text: string; mine: boolean; time: string; media?: { kind: "image" | "video" | "audio"; url: string; name: string } };
@@ -16,6 +17,9 @@ type ExchangeState = {
   tradeAmounts: Record<string, number>; confirmTrade: (offer: Offer, amount: number) => boolean;
   profilePhoto: string; setProfilePhoto: (url: string) => void;
   sendMedia: (id: string, media: NonNullable<Message["media"]>) => void;
+  transactions: Transaction[];
+  startTransaction: (offer: Offer, amount: number, payment: string) => string | null;
+  actOnTransaction: (id: string, action: TransactionAction, actor: Actor) => boolean;
 };
 const ExchangeContext = createContext<ExchangeState | null>(null);
 export function ExchangeProvider({ children }: { children: ReactNode }) {
@@ -32,6 +36,7 @@ export function ExchangeProvider({ children }: { children: ReactNode }) {
   const [tradeOffer, setTradeOffer] = useState<Offer | null>(null);
   const [tradeAmounts, setTradeAmounts] = useState<Record<string, number>>({});
   const [profilePhoto, setProfilePhoto] = useState("");
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
   const allowed = signedIn && canTransact(kyc);
   const requestPublish = () => allowed ? setPublishOpen(true) : setGateOpen(true);
   const requestChat = (offer: Offer) => {
@@ -63,8 +68,25 @@ export function ExchangeProvider({ children }: { children: ReactNode }) {
     const time = new Intl.DateTimeFormat("fr", { hour: "2-digit", minute: "2-digit" }).format(new Date());
     setConversations((all) => ({ ...all, [id]: [...(all[id] ?? []), { id: crypto.randomUUID(), text: "", mine: true, time, media }] }));
   };
-  const cleanSignOut = () => { signOut(); setProfilePhoto(""); setTradeOffer(null); setTradeAmounts({}); };
-  return <ExchangeContext.Provider value={{ username, signedIn, kyc, offers, gateOpen, publishOpen, chatOffer, conversations, activeIds, completedIds, setGateOpen, setPublishOpen, setChatOffer, setKyc, enterDemo, signOut: cleanSignOut, requestPublish, requestChat, addOffer, sendMessage, completeExchange, tradeOffer, setTradeOffer, tradeAmounts, confirmTrade, profilePhoto, setProfilePhoto, sendMedia }}>{children}</ExchangeContext.Provider>;
+  const startTransaction = (offer: Offer, amount: number, payment: string) => {
+    if (!allowed) { setTradeOffer(null); setGateOpen(true); return null; }
+    const tx = createTransaction(offer, amount, payment, transactionId());
+    if (!tx) return null;
+    setTransactions((all) => [tx, ...all]);
+    setTradeAmounts((all) => ({ ...all, [offer.id]: amount }));
+    setTradeOffer(null); return tx.id;
+  };
+  const actOnTransaction = (id: string, action: TransactionAction, actor: Actor) => {
+    const current = transactions.find((tx) => tx.id === id);
+    if (!allowed || !current) return false;
+    const next = applyAction(current, action, actor);
+    if (!next) return false;
+    setTransactions((all) => all.map((tx) => tx.id === id ? next : tx));
+    if (action === "open_chat") { const offer = offers.find((o) => o.id === current.offerId); if (offer) requestChat(offer); }
+    return true;
+  };
+  const cleanSignOut = () => { signOut(); setTransactions([]); setProfilePhoto(""); setTradeOffer(null); setTradeAmounts({}); };
+  return <ExchangeContext.Provider value={{ username, signedIn, kyc, offers, gateOpen, publishOpen, chatOffer, conversations, activeIds, completedIds, setGateOpen, setPublishOpen, setChatOffer, setKyc, enterDemo, signOut: cleanSignOut, requestPublish, requestChat, addOffer, sendMessage, completeExchange, tradeOffer, setTradeOffer, tradeAmounts, confirmTrade, profilePhoto, setProfilePhoto, sendMedia, transactions, startTransaction, actOnTransaction }}>{children}</ExchangeContext.Provider>;
 }
 export function useExchange() {
   const value = useContext(ExchangeContext);
