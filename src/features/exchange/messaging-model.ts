@@ -2,7 +2,7 @@ import type { Offer } from "./model";
 
 export type MediaKind = "image" | "video" | "audio" | "document";
 export type ChatMedia = { kind: MediaKind; url: string; name: string; size?: number };
-export type ChatMessage = { id: string; text: string; mine: boolean; time: string; at?: string; edited?: boolean; deleted?: boolean; media?: ChatMedia };
+export type ChatMessage = { id: string; text: string; mine: boolean; time: string; at?: string; edited?: boolean; deleted?: boolean; media?: ChatMedia | undefined };
 export const MAX_ATTACHMENT = 20 * 1024 * 1024;
 const documentTypes: Record<string, string> = { "application/pdf": "pdf", "text/plain": "txt", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 const dangerous = /\.(exe|bat|cmd|com|msi|scr|js|mjs|vbs|ps1|sh|jar|apk|dmg|html?|svg|php|py|dll|lnk|iso)$/i;
@@ -36,7 +36,7 @@ export function preview(m: ChatMessage | undefined) {
   if (m.media) return { image: "Photo", video: "Vidéo", audio: "Message vocal", document: "Document" }[m.media.kind] + (m.text ? ` · ${m.text}` : "");
   return m.text;
 }
-export type ConversationSummary = { offer: Offer; last?: ChatMessage; unread: number };
+export type ConversationSummary = { offer: Offer; last?: ChatMessage | undefined; unread: number };
 const normalize = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 export function conversationList(offers: Offer[], activeIds: string[], conversations: Record<string, ChatMessage[]>, read: Record<string, number>, search: string): ConversationSummary[] {
   const q = normalize(search);
